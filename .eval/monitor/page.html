@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>执行队列监控</title>
+<style>
+ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f7f9;color:#222}
+ header{background:#1f2d3d;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+ header b{font-size:16px;font-weight:600}
+ .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+ .on{background:#3ecf8e}.off{background:#e5484d}
+ main{padding:14px 18px}
+ table{border-collapse:collapse;width:100%;background:#fff;font-size:13px;
+       box-shadow:0 1px 2px rgba(0,0,0,.07);border-radius:6px;overflow:hidden}
+ th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #eef0f3;white-space:nowrap}
+ th{background:#fafbfc;color:#57606a;font-weight:600}
+ tr:last-child td{border-bottom:none}
+ .st{padding:1px 7px;border-radius:10px;font-size:12px;font-weight:600}
+ .OK{background:#e6f6ee;color:#11663d}.TIMEOUT{background:#fdf0e6;color:#8a4b16}
+ .BUILD_ERROR,.ERROR{background:#fde8e8;color:#93212b}.QUEUED,.RUNNING{background:#e8f0fe;color:#1a4fa0}
+ .muted{color:#8b949e}.err{color:#b41f28}
+</style></head><body>
+<header>
+ <b>执行队列监控</b>
+ <span><span id="dot" class="dot off"></span><span id="conn">连接中…</span></span>
+ <span class="muted">数据源 <span id="src">-</span></span>
+ <span class="muted">事件 <span id="msgs">0</span></span>
+ <span class="muted">最近更新 <span id="upd">-</span></span>
+</header>
+<main style="display:flex;gap:14px;align-items:flex-start;padding:14px 18px">
+ <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+ <section id="devicestat" style="margin-bottom:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;background:#fff;padding:8px 12px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.07)">
+  <span>设备 <b id="d-total">0</b> 台</span>
+  <span id="d-scope" style="color:#57606a"></span>
+  <span style="color:#11663d">空闲 <b id="d-idle">0</b></span>
+  <span style="color:#8a4b16">有任务 <b id="d-busy">0</b></span>
+  <span style="color:#93212b">满载 <b id="d-full">0</b></span>
+  <span id="d-bybackend"></span>
+  <span id="d-unhealthy" class="muted"></span>
+ </section>
+ <section id="submitbox" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  <select id="challenge" style="padding:6px 8px;border-radius:6px;border:1px solid #d0d7de;min-width:260px"></select>
+  <button id="go" style="padding:6px 14px;border-radius:6px;border:0;background:#1f6feb;color:#fff;font-weight:600;cursor:pointer">提交执行</button>
+  <span id="tip" class="muted"></span>
+ </section>
+ <div id="repo-info" class="muted" style="font-size:12px;margin:-4px 0 12px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+ <section style="padding:12px;background:#fff;border-radius:6px;margin-bottom:12px">
+  <b>最近任务耗时</b>
+  <div class="muted" style="font-size:12px">橙色：排队 · 蓝色：任务执行（含拉取、编译与运行）；内核提交及同步单独以微秒显示。</div>
+  <div id="timing-chart" style="margin-top:10px">提交任务后显示</div>
+ </section>
+ <details id="historybox" style="background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.07)">
+  <summary style="padding:9px 12px;cursor:pointer;font-weight:600;font-size:13px;user-select:none">
+   历史记录 <span id="history-count" class="muted" style="font-weight:400"></span>
+  </summary>
+  <table style="box-shadow:none;border-radius:0"><thead><tr>
+   <th>seq<br><span class="muted" style="font-weight:400;font-size:11px">各设备独立</span></th>
+   <th>后端</th><th>设备</th><th>状态</th>
+   <th>排队(s)</th><th>执行(s)</th><th>完成时间</th><th>备注</th>
+  </tr></thead><tbody id="rows"><tr><td colspan="8" class="muted">暂无数据</td></tr></tbody></table>
+ </details>
+ <section style="background:#0d1117;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.2);padding:10px 12px">
+  <div style="color:#8b949e;font-size:12px;margin-bottom:6px;display:flex;justify-content:space-between">
+    <span>执行日志</span><a href="#" id="term-clear" style="color:#58a6ff;text-decoration:none">清空</a>
+  </div>
+  <pre id="terminal" style="margin:0;color:#c9d1d9;background:transparent;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word"></pre>
+ </section>
+ <p id="err" class="err"></p>
+ </div>
+ <aside style="width:300px;flex:none;background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.07);padding:12px 14px">
+  <div style="font-weight:600;margin-bottom:4px">设备自检</div>
+  <div id="hc-scope" class="muted" style="font-size:12px;margin-bottom:10px"></div>
+  <div id="hc-list" style="font-size:13px"></div>
+ </aside>
+</main>
+<script src="app.js"></script></body></html>

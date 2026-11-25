@@ -1,0 +1,7 @@
+challenges:
+  vecadd:
+    title: CANN9 · AscendNPU IR vecadd
+    backend: orange
+    script: run_vecadd.sh
+    timeout: 300
+    queue_timeout: 180
