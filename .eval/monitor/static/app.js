@@ -214,6 +214,11 @@ function render(d){
       setBusy(false, '');
     }
   }
+  if(activeJob){
+    const active = jobs.find(j => j.job_id === activeJob);
+    const phase = active && active.status === 'QUEUED' ? '排队中' : '执行中';
+    setBusy(true, '任务 ' + activeJob.slice(0,8) + ' · ' + phase + '…');
+  }
   const b = document.getElementById('rows');
   if(!jobs.length){ b.innerHTML = '<tr><td colspan="8" class="muted">暂无数据</td></tr>'; return; }
   b.innerHTML = jobs.map(j => `<tr>
