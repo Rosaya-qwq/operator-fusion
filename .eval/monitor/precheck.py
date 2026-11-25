@@ -123,7 +123,7 @@ def check_pushed(student_root=None, branch=None, timeout=20):
     if remote_sha != head:
         return {"ok": False, "reason": "not-pushed",
                 "detail": "本地 %s 远端 %s" % (head[:8], remote_sha[:8])}
-    return {"ok": True, "reason": "pushed", "detail": head[:8]}
+    return {"ok": True, "reason": "pushed", "detail": head[:8], "commit": head}
 
 
 def check(overlay, student_root=None, teacher_root=None):

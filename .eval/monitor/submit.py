@@ -100,6 +100,8 @@ def build_request(doc, challenge, repo_url, branch, caller, job_id=None):
         "queue_timeout": item["queue_timeout"],
     }
     teacher = load_teacher_script(script)
+    if teacher is None and os.environ.get("REQUIRE_TEACHER_SCRIPT") == "1":
+        raise SubmitError("SUBMIT_INVALID", "教师评测脚本不存在，请联系管理员")
     if teacher is not None:
         request["teacher_script"] = teacher
     return request

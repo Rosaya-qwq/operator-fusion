@@ -40,6 +40,7 @@ class DeviceTable:
             return
         try:
             queued = int(event.get("queued") or 0)
+            capacity = int(event.get("capacity") or self._max_queue)
         except (TypeError, ValueError):
             return
         if queued < 0:
@@ -59,7 +60,7 @@ class DeviceTable:
             "backend": event.get("backend"),
             "queued": queued,
             "running": bool(event.get("running")),
-            "capacity": max(1, min(self._max_queue, int(event.get("capacity") or self._max_queue))),
+            "capacity": max(1, min(self._max_queue, capacity)),
             "hostname": event.get("hostname"),
             "health": event.get("health") or "unknown",
             "health_note": str(event.get("health_note") or "")[:160],

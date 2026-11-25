@@ -54,6 +54,7 @@ FIELDS = (
     "elapsed_s",
     "message",
     "timings",
+    "source_commit",
 )
 
 
@@ -578,6 +579,10 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             # 提交前预检：评测脚本是否被改动。通过才进队列。
+            workspace_repo, workspace_branch = precheck.read_repo(
+                os.environ.get("PRECHECK_STUDENT_ROOT") or None)
+            if push.get("commit") and (repo_url, branch) == (workspace_repo, workspace_branch):
+                request["repo"]["commit"] = push["commit"]
             challenge_id = str(payload.get("challenge") or "").split("/")[-1]
             entry = self.runtime.doc.get("challenges", {}).get(challenge_id) or {}
             overlay = (entry.get("build") or {}).get("overlay") or []
