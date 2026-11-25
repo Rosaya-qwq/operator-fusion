@@ -18,7 +18,8 @@ function renderHealth(all, backend){
     const st = d.health || 'unknown';
     const color = HEALTH_COLOR[st] || '#57606a';
     const label = HEALTH_LABEL[st] || st;
-    const note = (d.health_note || '').replace(/</g, '&lt;');
+    const studentNotes = {warn:'设备报告告警。如执行失败，请联系助教。', fail:'设备暂不可用，请联系助教。', absent:'设备未就绪，请联系助教。', unknown:'正在检查设备状态。', ok:'设备可用。'};
+    const note = studentNotes[st] || '';
     const open = expandedDevices.has(d.device);
     return `<div style="padding:6px 0;border-bottom:1px solid #f0f2f4">
       <div><b>${d.device}</b>
@@ -171,7 +172,7 @@ function render(d){
   const s = d.state || {};
   document.getElementById('dot').className = 'dot ' + (s.connected?'on':'off');
   document.getElementById('conn').textContent = s.connected?'已连接':'未连接';
-  document.getElementById('src').textContent = s.source || '-';
+  document.getElementById('src').textContent = s.connected ? '远端评测服务' : '等待连接';
   document.getElementById('msgs').textContent = s.messages || 0;
   document.getElementById('upd').textContent = new Date().toLocaleTimeString('zh-CN',{hour12:false});
   document.getElementById('err').textContent = s.last_error && !s.connected ? ('最后错误：'+s.last_error) : '';
@@ -189,7 +190,7 @@ function render(d){
     });
     const first = d.result_output;
     if(first && first.job_id){
-      seenStages.add('out:' + first.job_id + ':' + String(first.logs || '').length);
+      renderTerminal({result_output:first});
     }
   }else{
     renderTerminal(d);
