@@ -5,3 +5,9 @@ challenges:
     script: run_vecadd.sh
     timeout: 300
     queue_timeout: 180
+  vecadd_310p:
+    title: CANN9 · AscendC vecadd (310P)
+    backend: 310p
+    script: run_vecadd_310p.sh
+    timeout: 300
+    queue_timeout: 180
