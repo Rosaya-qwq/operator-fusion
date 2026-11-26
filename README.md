@@ -36,3 +36,7 @@ Orange 的 16×16×16 FP32 matmul 使用 SCF、memref、arith，经 BiShengIR/hi
 Triton 示例提供 32×32×32 FP16 分块 matmul 源码，入口先执行 `check_env.py`。当前 310P 沙箱实测缺少 torch、torch_npu、triton，返回退出码 78 与 `ENV_MISSING`，没有执行矩阵乘法。官方当前支持产品列表未列出 310P；环境检查也会阻止未经验证的 310P 目标。需要助教先验证适配并配置沙箱镜像，不能通过在学生容器中安装包或跳过检查解决。
 
 这两个面板实验不自动进入头歌正式评分。原有 `.eval/platform-evaluate.py` 仍绑定 vecadd，教师新增正式任务时必须同时扩充映射、成功文本与测试用例。
+
+## RMSNorm 完整学生实验
+
+新增 [RMSNorm IR 示例](examples/rmsnorm_ir/README.md)：8×32 FP32，在 Orange 上编译并运行。复制源码、host、`scripts/31_build_rmsnorm_ir.sh` 与 `run_rmsnorm_ir.sh`，把 `challenges.rmsnorm.example.yaml` 的条目合并到自己的 YAML，commit、push 后从面板提交。已通过正确版本、故意错误版本和恢复版本的真机验证。

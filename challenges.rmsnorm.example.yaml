@@ -1,0 +1,9 @@
+# Merge this entry under challenges: in your own challenges.yaml.
+challenges:
+  rmsnorm_ir_orange:
+    title: CANN9 - RMSNorm IR (Orange)
+    backend: orange
+    script_source: repo
+    script: run_rmsnorm_ir.sh
+    timeout: 300
+    queue_timeout: 180
