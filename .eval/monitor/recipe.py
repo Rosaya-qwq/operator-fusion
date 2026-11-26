@@ -9,18 +9,20 @@
         timeout: 120
         queue_timeout: 180
 
-每个值都走白名单：backend 只能选内置设备类型，script 只能是
-/data/shixunfiles 下的相对路径，绝不能是命令。
+script_source 选择 teacher（默认）或 repo。script 始终是相对路径，
+不能是命令；repo 模式从已推送的学生仓库读取脚本。
 """
 
 import os
+import re
 
 import yaml
 
 BACKENDS = ("orange", "310p")
 DEFAULT_TIMEOUT = 120
 DEFAULT_QUEUE_TIMEOUT = 180
-CHALLENGE_KEYS = ("title", "backend", "script", "timeout", "queue_timeout")
+SCRIPT_SOURCES = ("teacher", "repo")
+CHALLENGE_KEYS = ("title", "backend", "script", "script_source", "timeout", "queue_timeout")
 
 
 class RecipeError(Exception):
@@ -63,13 +65,20 @@ def _parse_challenge(cid, raw):
                           % (where, " / ".join(BACKENDS), backend))
     script = raw.get("script")
     if not isinstance(script, str) or not script:
-        raise RecipeError("%s: 缺少 script（老师脚本）" % where)
-    if os.path.isabs(script) or ".." in script.split("/"):
-        raise RecipeError("%s: script 必须是 /data/shixunfiles 下的相对路径" % where)
+        raise RecipeError("%s: 缺少 script（执行脚本相对路径）" % where)
+    if (len(script) > 256 or script.startswith(("/", "-"))
+            or any(part in ("", ".", "..")
+                   or not re.fullmatch(r"[A-Za-z0-9_.-]+", part)
+                   for part in script.split("/"))):
+        raise RecipeError("%s: script 必须是安全的相对文件路径，不能包含命令或 .." % where)
+    script_source = raw.get("script_source", "teacher")
+    if script_source not in SCRIPT_SOURCES:
+        raise RecipeError("%s: script_source 必须是 teacher 或 repo" % where)
     return {
         "title": str(raw.get("title", cid)),
         "backend": backend,
         "script": script,
+        "script_source": script_source,
         "timeout": _bounded(where, "timeout", raw.get("timeout"),
                             DEFAULT_TIMEOUT, 2, 300),
         "queue_timeout": _bounded(where, "queue_timeout",

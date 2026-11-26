@@ -65,10 +65,10 @@ def load_teacher_script(name, root=None):
 
 
 def build_request(doc, challenge, repo_url, branch, caller, job_id=None):
-    """组一个「跑老师脚本」的请求。
+    """构造教师脚本或学生仓库脚本的执行请求。
 
-    配置里只有关卡 → 脚本 + 设备类型；脚本由老师维护在
-    /data/shixunfiles 下，执行 = clone 学生仓库 → 沙箱跑脚本。
+    teacher 模式注入教师目录中的副本；repo 模式不注入任何脚本文本，
+    设备 clone 指定提交后直接在沙箱内执行仓库中的相对路径。
     Raises SubmitError with a stable code on any configuration problem.
     """
     try:
@@ -83,6 +83,7 @@ def build_request(doc, challenge, repo_url, branch, caller, job_id=None):
         raise SubmitError("SUBMIT_INVALID", "branch is not configured")
 
     script = item["script"]
+    script_source = item.get("script_source", "teacher")
     request = {
         "job_id": job_id or uuid.uuid4().hex,
         "operation": "test",
@@ -93,14 +94,19 @@ def build_request(doc, challenge, repo_url, branch, caller, job_id=None):
         "repo": {"url": repo_url, "branch": branch},
         "test": {
             "script": script,
+            "script_source": script_source,
             "steps": [{"tool": "bash", "args": [script]}],
             "timeout": item["timeout"],
         },
         "timeout": item["timeout"],
         "queue_timeout": item["queue_timeout"],
     }
+    if script_source == "repo":
+        # Never load or overlay a same-named teacher file in repository mode.
+        # REQUIRE_TEACHER_SCRIPT continues to protect teacher-mode challenges.
+        return request
     teacher = load_teacher_script(script)
-    if teacher is None and os.environ.get("REQUIRE_TEACHER_SCRIPT") == "1":
+    if (teacher is None or not teacher.strip()) and os.environ.get("REQUIRE_TEACHER_SCRIPT") == "1":
         raise SubmitError("SUBMIT_INVALID", "教师评测脚本不存在，请联系管理员")
     if teacher is not None:
         request["teacher_script"] = teacher

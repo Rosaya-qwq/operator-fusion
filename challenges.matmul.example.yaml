@@ -1,0 +1,17 @@
+# Merge these two entries under the existing challenges: mapping.
+# Keep the two vecadd entries. This file is not loaded automatically.
+challenges:
+  matmul_ir_orange:
+    title: CANN9 - AscendNPU IR matmul (Orange)
+    backend: orange
+    script_source: repo
+    script: run_matmul_ir.sh
+    timeout: 300
+    queue_timeout: 180
+  matmul_triton_310p:
+    title: CANN9 - Triton-Ascend matmul (310P)
+    backend: 310p
+    script_source: repo
+    script: run_matmul_triton.sh
+    timeout: 300
+    queue_timeout: 180
