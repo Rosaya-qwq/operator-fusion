@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 cd examples/vecadd310p
 CANN=${CANN_PATH:?}
