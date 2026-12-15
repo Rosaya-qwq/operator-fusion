@@ -1,0 +1,70 @@
+{
+  "computation": "D=(A+B)+C",
+  "dtype": "int16",
+  "elements": 65536,
+  "baseline": "two launches of the same compiled add2 kernel with a GM temporary",
+  "optimized": "one compiled add3 kernel; intermediate remains on-chip",
+  "warmup_operations_per_variant": 50,
+  "rounds_per_run": 10,
+  "iterations_per_round": 500,
+  "order": "alternate baseline/fused order each round",
+  "timing": "steady_clock around host enqueue batch and final aclrtSynchronizeStream; divide by iterations; median across rounds",
+  "excluded": [
+    "allocation",
+    "binary registration",
+    "host/device data copies",
+    "correctness checks",
+    "warmup"
+  ],
+  "validation": "three distinct input sets; zero mismatches for both variants against CPU results",
+  "logical_gm_bytes_per_operation": {
+    "baseline": 786432,
+    "fused": 524288
+  },
+  "launches_per_operation": {
+    "baseline": 2,
+    "fused": 1
+  },
+  "runs": [
+    {
+      "elements": 65536.0,
+      "iterations": 500.0,
+      "rounds": 10.0,
+      "warmup": 50.0,
+      "baseline_median_us": 15.140268,
+      "fused_median_us": 8.05308,
+      "speedup": 1.8801,
+      "reduction_pct": 46.81,
+      "log": "results-65536.log"
+    },
+    {
+      "elements": 65536.0,
+      "iterations": 500.0,
+      "rounds": 10.0,
+      "warmup": 50.0,
+      "baseline_median_us": 14.692554,
+      "fused_median_us": 8.114392,
+      "speedup": 1.8107,
+      "reduction_pct": 44.772,
+      "log": "results-65536-20261130T020719934829812.log"
+    }
+  ],
+  "ir_analysis": {
+    "add2": {
+      "entry_gm_to_ub_call_sites": 2,
+      "entry_ub_to_gm_call_sites": 1,
+      "vector_add_call_sites": 2
+    },
+    "add3": {
+      "entry_gm_to_ub_call_sites": 3,
+      "entry_ub_to_gm_call_sites": 1,
+      "vector_add_call_sites": 4
+    }
+  },
+  "reproduce": [
+    "cd ~/ascend-workspace/fusion-benchmark",
+    "./build.sh",
+    "./run.sh 500 10"
+  ],
+  "limitations": "Host enqueue plus device completion timing on a shared board, repeated fixed buffers; not pure device execution latency or model-wide speedup."
+}

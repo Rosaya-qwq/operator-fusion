@@ -1,42 +1,77 @@
-# CANN 9.0.0 vecadd 实验
+# Operator Fusion on Ascend310B1
 
-本实验包含两个后端：香橙派使用 BiShengIR 1.2.0 编译 AscendNPU IR；310P 使用 CANN 9.0.0 的 AscendC。两者都运行 1024 个 i16 元素的向量加法，并逐元素校验结果。
+面向 Ascend310B1 的编译优化与算子融合实验。当前开发基线 **v0.2.1**；正式开发仓库为 https://github.com/Rosaya-qwq/operator-fusion 。
 
-1. 在头歌打开实验环境，在 VSCode 的 `main` 分支修改代码。
-2. 香橙派入口是 `examples/vecadd/mlir/add_310b1.mlir`；310P 入口是 `examples/vecadd310p/kernel.cpp`。
-3. 执行 `git add`、`git commit`、`git push origin main`，把修改推送到个人或小组仓库。
-4. 点击头歌“评测”可初始化面板并运行 Orange、310P 两组正确性测试；每组占 50 分。
-5. 通过头歌的端口映射打开容器 8088 端口，选择对应实验并提交。设备由面板自动选择；可查看排队、日志和结果。
+## 已验证范围
+
+- AscendNPU-IR：MLIR → bishengir-compile → hivmc → ccec → ACL，VecAdd 两种启动方式均零失配。
+- 连续加法融合：65,536 个 int16 元素，3 组输入零失配；完整计算中位数约 15.14→8.05 μs、复测 14.69→8.11 μs，算例级加速 1.81–1.88×。复用内置 HFusion，不是自研 Pass。
+- Qwen2.5-0.5B-Instruct：Transformers → ONNX → CANN ATC → ACL；batch=1、静态长度16，3组输入校验通过，NPU同步前向中位数约41.44ms。
+- 已有 CPU 算子/模块计数、ONNX依赖计数、OM优化后图分析；msprof尚未产出设备数据。
+- NPU KV-cache decode、自回归生成与自研 Pass 尚未完成。不能把静态前向称为 TTFT，也不能把 CPU 时间或图节点数称为 NPU 热点。
+
+版本、数值标准和计时范围见 [模型实验](qwen25-benchmark/README.md)、[实测记录](qwen25-benchmark/RESULTS.md)、[融合数据](fusion-benchmark/result.json)。
+
+## 目录与工作方式
+
+- `fusion-benchmark/`：连续加法融合源码、小型结果和IR分析。
+- `qwen25-benchmark/`：模型下载、参考推理、编译、ACL验证、计数脚本；依赖安装到项目 `.venv`。
+- `scripts/sync_from_workspace.py`：从服务器工作区按白名单同步上述源码及公开结果，不复制原始环境。
+- `scripts/check_public_content.py` / `.githooks/`：公开内容检查。
+- 原有 `.eval/`、`examples/`、`challenges*.yaml` 和实验入口保留，原说明移至 [课程提交说明](docs/course-submission.md)。
+
+本机 `~/PrinciplesOfCompiler/operator-fusion` 是正式开发副本；服务器 `~/ascend-workspace/operator-fusion` 用于集成同步。现有 `~/ascend-workspace/fusion-benchmark` 和 `qwen25-benchmark` 保留为已验证的运行工作区。本机 `~/PrinciplesOfCompiler/test` 是最终头歌交付目录，独立 Git 边界保持不变；不要覆盖平台 `origin`。
+
+本机只编辑和静态检查，硬件正确性与性能优先在服务器。服务器评测加载 `~/ascend-workspace/env.sh`，使用统一锁：
 
 ```bash
-git checkout main
-git add examples/vecadd examples/vecadd310p
-git commit -m "修改 vecadd"
-git push origin main
-# 如面板未启动，且管理员已配置环境：
-bash .eval/start-monitor.sh
+source ~/ascend-workspace/env.sh
+mkdir -p "$WORK_ROOT/.locks"
+flock "$WORK_ROOT/.locks/npu0.lock" bash "$WORK_ROOT/fusion-benchmark/run.sh" 500 10
 ```
 
-`challenges.yaml` 配置后端类型、学生提供的评测脚本、执行超时和排队超时。仓库地址与分支由工作区 Git 自动读取；提交会绑定具体 commit，避免排队期间的新 push 改变本次评测版本。
+先加载 CANN 环境再启用 `set -u`；AI Core 运行沿用已验证的子进程封装。不要升级共享驱动/CANN、重置设备或覆盖他人输出。
 
-面板分开显示排队与任务执行耗时。内核提交及同步耗时以微秒单独显示，包含主机调用开销，不等同于纯设备指令耗时。默认两个关卡都使用 `script_source: repo`，由学生在 `script` 中指定仓库里的入口；后端拉取学生提交后执行该脚本。教师端只注入 broker 凭据和 CA，学生仓库不保存这些凭据。
+## 同步服务器代码到 GitHub
 
-参考：https://github.com/zkdliushuo/orangepi-ascendnpuir-examples
+在服务器仓库执行：
 
-## 可选的 matmul 接入示例
+```bash
+cd ~/ascend-workspace/operator-fusion
+git pull --ff-only origin main
+git config core.hooksPath .githooks
+python3 scripts/sync_from_workspace.py --workspace "$HOME/ascend-workspace"
+git diff --stat
+git diff
+# 逐项核对后暂存，仅这两个源码目录
+git add -- fusion-benchmark qwen25-benchmark
+python3 scripts/check_public_content.py --staged
+git commit -m "feat: sync validated server sources"
+git push origin main
+```
 
-学生简明手册配套 `examples/matmul_ir`、`examples/matmul_triton`、`run_matmul_ir.sh`、`run_matmul_triton.sh` 与 `scripts/30_build_matmul_ir.sh`。将 `challenges.matmul.example.yaml` 的两个条目合并到现有 `challenges.yaml`，保留原有 vecadd 条目；默认配置没有自动启用这两个实验。
+如果服务器还没有 GitHub 写权限，先使用个人 SSH key 或具有目标仓库权限的凭据；不要把 Token 写进 remote URL、脚本或提交。公开克隆不需要写凭据。只做正常快进同步，冲突时停止处理，不 force push、不硬重置。
 
-新增自主实验设置 `script_source: repo`，`script` 指向学生仓库内的 Bash 脚本，无需教师在 `/etc/eval-monitor/teacher` 登记。提交并推送源码、脚本与 YAML 后，在没有未完成任务时重启当前学生容器的 monitor，刷新面板再选择新关卡。默认 vecadd 和新增任务均使用学生提供的脚本；请参考 `run_vecadd.sh`、`run_vecadd_310p.sh` 与 matmul 示例编写自己的入口。Broker、agent 路由和容量不变。
+白名单默认不删除文件。新增公开文件或需要删除时，人工审查后修改白名单或按文件操作，避免把服务器目录整体上传。
 
-`scripts/evaluate_student_matmul.sh` 是可运行的学生入口示例：开启 `set -euo pipefail`，再调用仓库中的 `run_matmul_ir.sh` 完成编译、设备运行与独立数值校验。退出 0 表示自测成功，非 0 保留失败；不要用单独打印 PASS 代替校验。仓库脚本和学生源代码使用同一个已推送的 commit，均在现有无网络沙箱中运行。
+## 公开上传守则（所有成员及 AI 必须遵守）
 
-Orange 的 16×16×16 FP32 matmul 使用 SCF、memref、arith，经 BiShengIR/hivmc/CCEC 编译为 310B1 内核，已在真实面板任务中通过 `0/256 mismatched` 与 `MATMUL PASS`；它是标量教学实现。CPU 仅用于生成独立参考值。
+1. 汇报 PPT/PDF、Typst汇报源码、讲稿及包含成员姓名、学号、联系方式、账号、凭据等私密信息的材料均不上传。`presentations/`、`evidence/`、原始日志、环境文件和模型权重已排除。
+2. Git忽略规则不会清除已提交历史；公开前与新增提交均需审查。检查器覆盖常见凭据格式、学号、禁止目录/文件及本机私有词表，但不能替代人工检查。
+3. 本机可在 `~/.config/operator-fusion/private-terms.txt` 维护额外禁止公开的词项（每行一个），该文件必须留在仓库外；不要把成员名单作为检查规则提交。
+4. 开发副本执行 `git config core.hooksPath .githooks` 启用本地检查；GitHub Actions也对被跟踪内容检查，尚未配置分支保护，不能保证阻止所有不当推送。
+5. 新提交作者邮箱使用 GitHub noreply 地址，避免公开私人邮箱。
+6. 先数值正确再比较性能；同一输入图、形状、精度和计时范围对比默认编译与自研变换，记录源码哈希/commit、版本、预热、重复、误差和IR。逻辑流量不能写为硬件实测DDR。
+7. 明确区分计划、上游能力与本组实测；不擅改评测器、容差或既有Git边界，不覆盖他人未提交内容。
 
-Triton 示例提供 32×32×32 FP16 分块 matmul 源码，入口先执行 `check_env.py`。当前 310P 沙箱实测缺少 torch、torch_npu、triton，返回退出码 78 与 `ENV_MISSING`，没有执行矩阵乘法。官方当前支持产品列表未列出 310P；环境检查也会阻止未经验证的 310P 目标。需要助教先验证适配并配置沙箱镜像，不能通过在学生容器中安装包或跳过检查解决。
+## To do
 
-这两个面板实验不自动进入头歌正式评分。原有 `.eval/platform-evaluate.py` 仍绑定 vecadd，教师新增正式任务时必须同时扩充映射、成功文本与测试用例。
+- [x] 工具链、VecAdd、融合对照和千问静态前向基线。
+- [x] 公开仓库、服务器源码白名单与公开内容检查。
+- [ ] 两位协作者接受邀请；按GitHub账号认领任务，不在公开仓库填写成员隐私。
+- [ ] 修复设备 profiling，补充更长输入和更多数值用例。
+- [ ] 实现带开关的 LM Head 选择前移或 Norm/SwiGLU 跨边界融合，保存前后IR及默认编译对照。
+- [ ] 接入NPU缓存decode/生成循环，完成TTFT与吞吐评测。
+- [ ] 服务器最终复验后，再整理独立头歌交付内容。
 
-## RMSNorm 完整学生实验
-
-新增 [RMSNorm IR 示例](examples/rmsnorm_ir/README.md)：8×32 FP32，在 Orange 上编译并运行。复制源码、host、`scripts/31_build_rmsnorm_ir.sh` 与 `run_rmsnorm_ir.sh`，把 `challenges.rmsnorm.example.yaml` 的条目合并到自己的 YAML，commit、push 后从面板提交。已通过正确版本、故意错误版本和恢复版本的真机验证。
+参考：[助教示例](https://github.com/zkdliushuo/orangepi-ascendnpuir-examples) · [AscendNPU-IR](https://github.com/Ascend/AscendNPU-IR)。上游代码与课程材料保留原有来源和声明。

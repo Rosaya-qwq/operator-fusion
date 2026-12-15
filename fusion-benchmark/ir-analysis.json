@@ -1,0 +1,12 @@
+{
+  "add2": {
+    "entry_gm_to_ub_call_sites": 2,
+    "entry_ub_to_gm_call_sites": 1,
+    "vector_add_call_sites": 2
+  },
+  "add3": {
+    "entry_gm_to_ub_call_sites": 3,
+    "entry_ub_to_gm_call_sites": 1,
+    "vector_add_call_sites": 4
+  }
+}
