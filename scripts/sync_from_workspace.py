@@ -40,7 +40,9 @@ def main():
             print(('WOULD COPY ' if args.dry_run else 'COPY ')+rel)
             if not args.dry_run:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
+                shutil.copyfile(source, target)
+                if target.suffix == ".sh":
+                    target.chmod(target.stat().st_mode | 0o111)
     print('Reviewed '+str(len(selected))+' allowlisted files. Inspect git diff before staging.')
 
 
